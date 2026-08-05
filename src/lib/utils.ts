@@ -12,7 +12,10 @@ export function formatCurrency(amount: number | string, currencyCode?: string): 
   return new Intl.NumberFormat(currency.locale, {
     style: "currency",
     currency: currency.code,
-    maximumFractionDigits: 0,
+    // Show cents/paise when present (e.g. 167.38) but avoid trailing ".00"
+    // on whole amounts to keep large holdings readable.
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 

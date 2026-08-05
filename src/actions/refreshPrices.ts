@@ -5,8 +5,9 @@
 // =============================================================================
 // Fetches live prices from Yahoo Finance for all eligible holdings
 // (stock, mutual_fund, crypto with symbols) and updates the DB.
-// Converts prices from the quote's trading currency to the investment's
-// stored currency using Yahoo Finance forex rates.
+// Stores the price in the quote's native trading currency and aligns the
+// holding's currency with it (no forex conversion), so each holding is
+// tracked in its own market currency.
 // =============================================================================
 
 import { sql } from "@/db/neon";
@@ -23,12 +24,15 @@ interface QuoteResult {
 
 const REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
 
-export async function refreshInvestmentPrices(): Promise<{ updated: number }> {
+export async function refreshInvestmentPrices(
+  options: { force?: boolean } = {}
+): Promise<{ updated: number }> {
   try {
     const user = await getAuthUser();
     if (!user) return { updated: 0 };
 
-    // Skip if prices were refreshed within the cooldown period
+    // Skip if prices were refreshed within the cooldown period.
+    // `force` bypasses the cooldown for explicit user-initiated refreshes.
     const investments = await sql`
       SELECT id, symbol, type, currency, updated_at FROM investments
       WHERE user_id = ${user.id}
@@ -40,13 +44,15 @@ export async function refreshInvestmentPrices(): Promise<{ updated: number }> {
 
     if (investments.length === 0) return { updated: 0 };
 
-    const lastUpdate = new Date(investments[0].updated_at).getTime();
-    if (Date.now() - lastUpdate < REFRESH_COOLDOWN_MS) {
-      return { updated: 0 };
+    if (!options.force) {
+      const lastUpdate = new Date(investments[0].updated_at).getTime();
+      if (Date.now() - lastUpdate < REFRESH_COOLDOWN_MS) {
+        return { updated: 0 };
+      }
     }
 
     // Fetch quotes in parallel
-    const quotes = new Map<number, { price: number; quoteCurrency: string; targetCurrency: string }>();
+    const quotes = new Map<number, { price: number; quoteCurrency: string }>();
 
     await Promise.all(
       investments.map(async (inv) => {
@@ -56,7 +62,6 @@ export async function refreshInvestmentPrices(): Promise<{ updated: number }> {
             quotes.set(inv.id, {
               price: quote.regularMarketPrice,
               quoteCurrency: (quote.currency || "USD").toUpperCase(),
-              targetCurrency: (inv.currency || "INR").toUpperCase(),
             });
           }
         } catch {
@@ -67,50 +72,16 @@ export async function refreshInvestmentPrices(): Promise<{ updated: number }> {
 
     if (quotes.size === 0) return { updated: 0 };
 
-    // Collect unique forex pairs needed (e.g., "USDINR=X")
-    const forexPairs = new Set<string>();
-    for (const { quoteCurrency, targetCurrency } of quotes.values()) {
-      if (quoteCurrency !== targetCurrency) {
-        forexPairs.add(`${quoteCurrency}${targetCurrency}=X`);
-      }
-    }
-
-    // Fetch exchange rates
-    const exchangeRates = new Map<string, number>();
-    if (forexPairs.size > 0) {
-      await Promise.all(
-        [...forexPairs].map(async (pair) => {
-          try {
-            const fxQuote = await yahooFinance.quote(pair) as QuoteResult;
-            if (fxQuote.regularMarketPrice != null) {
-              exchangeRates.set(pair, fxQuote.regularMarketPrice);
-            }
-          } catch {
-            // Skip failed forex lookups
-          }
-        })
-      );
-    }
-
-    // Apply conversion and update DB
+    // Store the price in the stock's native trading currency (no forex
+    // conversion) and align the holding's currency with the quote currency,
+    // so gains are computed and displayed in the stock's own market currency.
+    // Non-fetched types (e.g. gold) are untouched and keep their local currency.
     let updated = 0;
-    for (const [id, { price, quoteCurrency, targetCurrency }] of quotes) {
-      let convertedPrice = price;
-
-      if (quoteCurrency !== targetCurrency) {
-        const pair = `${quoteCurrency}${targetCurrency}=X`;
-        const rate = exchangeRates.get(pair);
-        if (rate) {
-          convertedPrice = Math.round(price * rate * 100) / 100;
-        } else {
-          // Can't convert — skip this investment
-          continue;
-        }
-      }
-
+    for (const [id, { price, quoteCurrency }] of quotes) {
       await sql`
         UPDATE investments
-        SET current_price = ${convertedPrice},
+        SET current_price = ${price},
+            currency = ${quoteCurrency},
             market_price = ${price},
             market_currency = ${quoteCurrency},
             updated_at = NOW()
@@ -120,7 +91,10 @@ export async function refreshInvestmentPrices(): Promise<{ updated: number }> {
     }
 
     return { updated };
-  } catch {
+  } catch (error) {
+    // Log rather than swallow silently — a schema/connection failure here
+    // otherwise looks identical to "no updates available" to the caller.
+    console.error("refreshInvestmentPrices failed:", error);
     return { updated: 0 };
   }
 }

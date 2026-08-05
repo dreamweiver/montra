@@ -63,6 +63,17 @@ describe("formatCurrency", () => {
     const result = formatCurrency(100, "XYZ");
     expect(result).toContain("100");
   });
+
+  it("should preserve fractional values (decimals not trimmed)", () => {
+    // USD uses en-US locale — decimal point, symbol prefix.
+    const result = formatCurrency(167.38, "USD");
+    expect(result).toContain("167.38");
+  });
+
+  it("should not append trailing zeros to whole amounts", () => {
+    const result = formatCurrency(138500, "INR");
+    expect(result).not.toContain(".00");
+  });
 });
 
 describe("extractErrorMessage", () => {

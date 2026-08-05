@@ -98,6 +98,29 @@ describe("transactionSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("should reject a future transaction_date", () => {
+    const future = new Date();
+    future.setDate(future.getDate() + 1);
+    const result = transactionSchema.safeParse({
+      ...validData,
+      transaction_date: future,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe(
+        "Transaction date cannot be in the future"
+      );
+    }
+  });
+
+  it("should accept today's date", () => {
+    const result = transactionSchema.safeParse({
+      ...validData,
+      transaction_date: new Date(),
+    });
+    expect(result.success).toBe(true);
+  });
 });
 
 describe("transactionFilterSchema", () => {

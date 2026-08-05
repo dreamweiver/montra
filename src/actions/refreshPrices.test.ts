@@ -46,6 +46,20 @@ describe("refreshInvestmentPrices", () => {
     expect(mockYahooQuote).not.toHaveBeenCalled();
   });
 
+  it("should bypass cooldown when force is true", async () => {
+    mockSql
+      .mockResolvedValueOnce([
+        { id: 1, symbol: "AAPL", type: "stock", currency: "USD", updated_at: new Date().toISOString() },
+      ])
+      .mockResolvedValue([]);
+
+    mockYahooQuote.mockResolvedValue({ regularMarketPrice: 180, currency: "USD" });
+
+    const result = await refreshInvestmentPrices({ force: true });
+    expect(result).toEqual({ updated: 1 });
+    expect(mockYahooQuote).toHaveBeenCalledWith("AAPL");
+  });
+
   it("should fetch and update prices after cooldown", async () => {
     const oldDate = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     mockSql
@@ -58,16 +72,16 @@ describe("refreshInvestmentPrices", () => {
 
     const result = await refreshInvestmentPrices();
     expect(result).toEqual({ updated: 1 });
-    // Native price + currency should be persisted alongside current_price.
+    // Native price + currency should be persisted (no conversion applied).
     const updateCall = mockSql.mock.calls.find((args) =>
       Array.isArray(args[0]) && args[0].some((s: string) => typeof s === "string" && s.includes("market_price"))
     );
     expect(updateCall).toBeDefined();
-    // Drizzle template-tag interpolation order: convertedPrice, native price, native currency, id, user_id.
+    // Bind values include the native price and native currency.
     expect(updateCall).toEqual(expect.arrayContaining([180, "USD"]));
   });
 
-  it("should convert currency when quote currency differs from investment currency", async () => {
+  it("stores the native quote currency without forex conversion", async () => {
     const oldDate = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     mockSql
       .mockResolvedValueOnce([
@@ -75,29 +89,20 @@ describe("refreshInvestmentPrices", () => {
       ])
       .mockResolvedValue([]);
 
-    mockYahooQuote
-      .mockResolvedValueOnce({ regularMarketPrice: 180, currency: "USD" })
-      .mockResolvedValueOnce({ regularMarketPrice: 83.5 });
+    // Holding is stored as INR but the stock trades in USD.
+    mockYahooQuote.mockResolvedValue({ regularMarketPrice: 180, currency: "USD" });
 
     const result = await refreshInvestmentPrices();
     expect(result).toEqual({ updated: 1 });
-    expect(mockYahooQuote).toHaveBeenCalledWith("USDINR=X");
-  });
-
-  it("should skip investment when forex lookup fails", async () => {
-    const oldDate = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    mockSql
-      .mockResolvedValueOnce([
-        { id: 1, symbol: "AAPL", type: "stock", currency: "INR", updated_at: oldDate },
-      ])
-      .mockResolvedValue([]);
-
-    mockYahooQuote
-      .mockResolvedValueOnce({ regularMarketPrice: 180, currency: "USD" })
-      .mockRejectedValueOnce(new Error("Forex not found"));
-
-    const result = await refreshInvestmentPrices();
-    expect(result).toEqual({ updated: 0 });
+    // No forex pair should be requested — only the stock symbol itself.
+    expect(mockYahooQuote).toHaveBeenCalledTimes(1);
+    expect(mockYahooQuote).toHaveBeenCalledWith("AAPL");
+    expect(mockYahooQuote).not.toHaveBeenCalledWith("USDINR=X");
+    // The UPDATE should store the native price (180) and flip currency to USD.
+    const updateCall = mockSql.mock.calls.find((args) =>
+      Array.isArray(args[0]) && args[0].some((s: string) => typeof s === "string" && s.includes("current_price"))
+    );
+    expect(updateCall).toEqual(expect.arrayContaining([180, "USD"]));
   });
 
   it("should handle quote fetch failure gracefully", async () => {

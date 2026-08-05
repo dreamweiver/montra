@@ -50,7 +50,7 @@ export default function StockIndicator() {
   const handleRefresh = async (e: React.MouseEvent) => {
     e.stopPropagation();
     setRefreshing(true);
-    await refreshInvestmentPrices();
+    await refreshInvestmentPrices({ force: true });
     await fetchStatus();
     setRefreshing(false);
   };

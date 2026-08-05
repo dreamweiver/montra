@@ -110,7 +110,7 @@ export default function InvestmentsPage() {
 
     setRefreshingPrices(true);
     try {
-      const { updated } = await refreshInvestmentPrices();
+      const { updated } = await refreshInvestmentPrices({ force: true });
       if (updated > 0) {
         toast.success(`Updated prices for ${updated} holding(s)`);
       } else {

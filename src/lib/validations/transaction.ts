@@ -15,7 +15,7 @@ import { z } from "zod";
 // - type: Must be either "income" or "expense"
 // - description: Optional text field
 // - category: Required, must be non-empty
-// - transaction_date: Required date field
+// - transaction_date: Required date field; cannot be in the future
 // ---------------------------------------------
 export const transactionSchema = z.object({
   amount: z
@@ -28,7 +28,14 @@ export const transactionSchema = z.object({
   description: z.string().optional(),
   category: z.string().min(1, "Please select a category"),
   currency: z.string().min(1, "Please select a currency"),
-  transaction_date: z.date(),
+  transaction_date: z.date().refine(
+    (date) => {
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+      return date <= endOfToday;
+    },
+    { message: "Transaction date cannot be in the future" }
+  ),
 });
 
 // Infer TypeScript type from schema

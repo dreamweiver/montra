@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, type-check & test (coverage gate)
+    # Name must match the required status check configured in branch protection
+    # ("Lint, typecheck & test"); the steps below also enforce the coverage gate.
+    name: Lint, typecheck & test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

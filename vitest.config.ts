@@ -23,10 +23,10 @@ export default defineConfig({
       thresholds: {
         // Global floor: a ratchet that locks in current overall coverage and
         // fails CI if the codebase regresses. Raise these as UI tests are added.
-        statements: 40,
-        branches: 30,
-        functions: 30,
-        lines: 40,
+        statements: 48,
+        branches: 38,
+        functions: 41,
+        lines: 48,
         // Core business logic (pure helpers + server actions) must stay >= 80%.
         "src/lib/**/*.ts": {
           statements: 80,

@@ -1,27 +1,32 @@
 name: CI
 
+# Quality gate for MonTra: lint, type-check, and tests with coverage
+# thresholds (see vitest.config.ts — global floor + >=80% on src/lib & src/actions).
+
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
+  pull_request:
 
+# Cancel superseded runs on the same ref to save CI minutes.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  verify:
+    # Name must match the required status check configured in branch protection
+    # ("Lint, typecheck & test"); the steps below also enforce the coverage gate.
     name: Lint, typecheck & test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "20"
           cache: npm
 
       - name: Install dependencies
@@ -30,8 +35,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Typecheck
-        run: npx tsc --noEmit
+      - name: Type-check
+        run: npm run typecheck
 
-      - name: Test
-        run: npx vitest run
+      # Fails the build if coverage drops below the thresholds in vitest.config.ts.
+      - name: Test with coverage gate
+        run: npm run test:coverage

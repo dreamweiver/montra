@@ -6,7 +6,7 @@
 // Summary statistics for filtered transactions.
 // =============================================================================
 
-import { Card } from "@tremor/react";
+import { Card } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, Scale } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import type { Transaction } from "@/types";

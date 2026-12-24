@@ -6,6 +6,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { getUserSettings } from "@/actions/settings";
 import { refreshInvestmentPrices } from "@/actions/refreshPrices";
+import { seedDefaultCategories } from "@/actions/categories";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,9 +64,20 @@ export default function DashboardLayout({
         setUserName(result.data.first_name);
       }
     });
-    refreshInvestmentPrices().then(() => {
-      window.dispatchEvent(new Event("stock-refresh"));
-    });
+
+    // Ensure default categories exist for first-time users. Idempotent
+    // (early-returns when categories exist) and off the render path, so it no
+    // longer sits inside the dashboard's server data fetch.
+    seedDefaultCategories().catch(() => {});
+
+    // Defer the live price refresh so its Yahoo Finance round-trip doesn't
+    // compete with the dashboard's first paint and initial data fetch.
+    const timer = setTimeout(() => {
+      refreshInvestmentPrices().then(() => {
+        window.dispatchEvent(new Event("stock-refresh"));
+      });
+    }, 800);
+    return () => clearTimeout(timer);
   }, []);
 
   // ---------------------------------------------------------------------------

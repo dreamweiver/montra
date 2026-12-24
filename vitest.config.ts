@@ -18,7 +18,29 @@ export default defineConfig({
         "src/**/*.d.ts",
         "src/components/ui/**",
         "src/db/migrations/**",
+        "src/lib/config/**", // static navigation/constants data — no logic to test
       ],
+      thresholds: {
+        // Global floor: a ratchet that locks in current overall coverage and
+        // fails CI if the codebase regresses. Raise these as UI tests are added.
+        statements: 40,
+        branches: 30,
+        functions: 30,
+        lines: 40,
+        // Core business logic (pure helpers + server actions) must stay >= 80%.
+        "src/lib/**/*.ts": {
+          statements: 80,
+          branches: 80,
+          functions: 80,
+          lines: 80,
+        },
+        "src/actions/**/*.ts": {
+          statements: 80,
+          branches: 80,
+          functions: 80,
+          lines: 80,
+        },
+      },
     },
   },
   resolve: {

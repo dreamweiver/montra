@@ -7,6 +7,7 @@
 import { Pencil, Trash2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { getGainColorClass } from "@/lib/colors";
 import { getTypeLabel } from "@/lib/investment";
 import type { Investment, InvestmentWithGains } from "@/types";
 
@@ -29,7 +30,7 @@ export default function InvestmentCardList({ investments, favouriteIds, onToggle
     <div className="md:hidden space-y-3">
       {investments.map((inv) => {
         const isPositive = inv.gain_loss >= 0;
-        const gainClass = isPositive ? "text-green-600" : "text-red-600";
+        const gainClass = getGainColorClass(isPositive);
 
         return (
           <div key={inv.id} className="rounded-lg border bg-card p-4 space-y-3">

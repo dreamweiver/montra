@@ -6,10 +6,11 @@
 // Displays a list of recent transactions on the dashboard.
 // =============================================================================
 
-import { Card } from "@tremor/react";
+import { Card } from "@/components/ui/card";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
+import { getTransactionColorClass } from "@/lib/colors";
 
 // =============================================================================
 // Types
@@ -62,16 +63,18 @@ export default function RecentTransactions({
             <div className="flex items-center gap-3">
               {/* Icon */}
               <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                  tx.type === "income" ? "bg-green-50" : "bg-red-50"
+                className={`flex h-10 w-10 items-center justify-center rounded-full ring-1 ${
+                  tx.type === "income"
+                    ? "bg-green-500/10 ring-green-500/20"
+                    : "bg-red-500/10 ring-red-500/20"
                 }`}
               >
                 {tx.category_icon ? (
                   <span className="text-lg">{tx.category_icon}</span>
                 ) : tx.type === "income" ? (
-                  <TrendingUp className="h-5 w-5 text-green-600" />
+                  <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
                 ) : (
-                  <TrendingDown className="h-5 w-5 text-red-600" />
+                  <TrendingDown className="h-5 w-5 text-red-600 dark:text-red-400" />
                 )}
               </div>
 
@@ -87,11 +90,7 @@ export default function RecentTransactions({
             </div>
 
             {/* Amount */}
-            <p
-              className={`font-semibold ${
-                tx.type === "income" ? "text-green-600" : "text-red-600"
-              }`}
-            >
+            <p className={`font-semibold tabular-nums ${getTransactionColorClass(tx.type)}`}>
               {tx.type === "income" ? "+" : "-"}
               {formatCurrency(parseFloat(tx.amount), tx.currency)}
             </p>

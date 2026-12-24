@@ -1,7 +1,7 @@
 // =============================================================================
 // Dashboard Stats Types
 // =============================================================================
-// Type definitions for dashboard statistics used by getDashboardData().
+// Type definitions for dashboard statistics used by the dashboard data actions.
 // =============================================================================
 
 export interface DashboardStats {

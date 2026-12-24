@@ -7,6 +7,7 @@
 import { Pencil, Trash2, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { getGainColorClass } from "@/lib/colors";
 import { getTypeLabel } from "@/lib/investment";
 import type { Investment, InvestmentWithGains } from "@/types";
 
@@ -45,7 +46,7 @@ export default function InvestmentTable({ investments, favouriteIds, onToggleFav
         <tbody className="divide-y">
           {investments.map((inv) => {
             const isPositive = inv.gain_loss >= 0;
-            const gainClass = isPositive ? "text-green-600" : "text-red-600";
+            const gainClass = getGainColorClass(isPositive);
 
             return (
               <tr key={inv.id} className="hover:bg-muted/30 transition-colors">

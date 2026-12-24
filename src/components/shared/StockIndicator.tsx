@@ -6,6 +6,7 @@ import { RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
 import { getFavouriteStocksStatus } from "@/actions/favourites";
 import { refreshInvestmentPrices } from "@/actions/refreshPrices";
 import { SUPPORTED_CURRENCIES } from "@/lib/constants";
+import { getGainColorClass } from "@/lib/colors";
 import type { FavouriteStockStatus } from "@/types";
 
 // Format the native market price using the supported-currencies table when
@@ -85,7 +86,7 @@ export default function StockIndicator() {
               {formatNativePrice(displayPrice, displayCurrency)}
             </span>
             <span
-              className={`text-xs font-semibold tabular-nums ${stock.is_positive ? "text-green-600" : "text-red-600"}`}
+              className={`text-xs font-semibold tabular-nums ${getGainColorClass(stock.is_positive)}`}
             >
               {stock.is_positive ? "+" : ""}
               {stock.gain_percentage.toFixed(1)}%

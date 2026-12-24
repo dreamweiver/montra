@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
@@ -16,6 +16,12 @@ import { loginSchema, type LoginFormData } from "@/lib/validations";
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  // Warm the dashboard route (code + loading UI) so the post-login redirect
+  // shows its loading state immediately instead of stalling on the login page.
+  useEffect(() => {
+    router.prefetch("/dashboard");
+  }, [router]);
 
   const {
     register,

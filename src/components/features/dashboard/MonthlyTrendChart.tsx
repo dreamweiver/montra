@@ -1,9 +1,19 @@
 "use client";
 
-import { Card } from "@tremor/react";
-import { BarChart } from "@tremor/react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import { Card } from "@/components/ui/card";
+import { ChartTooltip } from "@/components/shared/ChartTooltip";
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMounted } from "@/hooks/useMounted";
 
 interface MonthlyTrend {
   month: string;
@@ -16,11 +26,14 @@ interface MonthlyTrendChartProps {
   title?: string;
 }
 
+const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
+
 export default function MonthlyTrendChart({
   data,
-  title = "Monthly Trend"
+  title = "Monthly Trend",
 }: MonthlyTrendChartProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const mounted = useMounted();
 
   if (data.length === 0) {
     return (
@@ -48,29 +61,50 @@ export default function MonthlyTrendChart({
         <h3 className="text-lg font-semibold">{title}</h3>
         <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-4 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #22c55e 0%, #16a34a 50%, #15803d 100%)" }} />
+            <span className="h-2 w-4 rounded-full bg-green-500" />
             <span className="text-sm font-medium">Income</span>
-            <span className="text-sm text-green-600 font-bold">{formatCurrency(totalIncome)}</span>
+            <span className="text-sm font-bold tabular-nums text-green-600 dark:text-green-400">
+              {formatCurrency(totalIncome)}
+            </span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-4 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)" }} />
+            <span className="h-2 w-4 rounded-full bg-red-500" />
             <span className="text-sm font-medium">Expense</span>
-            <span className="text-sm text-red-600 font-bold">{formatCurrency(totalExpense)}</span>
+            <span className="text-sm font-bold tabular-nums text-red-600 dark:text-red-400">
+              {formatCurrency(totalExpense)}
+            </span>
           </div>
         </div>
       </div>
 
-      <BarChart
-        data={chartData}
-        index="month"
-        categories={["Income", "Expense"]}
-        colors={["emerald", "rose"]}
-        valueFormatter={formatCurrency}
-        yAxisWidth={isDesktop ? 80 : 50}
-        showAnimation
-        showLegend={false}
-        className="h-48 md:h-64 lg:h-72"
-      />
+      <div className="h-48 md:h-64 lg:h-72">
+        {mounted && (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="month"
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={{ stroke: "var(--border)" }}
+              />
+              <YAxis
+                tickFormatter={(v) => formatCurrency(v)}
+                width={isDesktop ? 80 : 50}
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                content={<ChartTooltip />}
+                cursor={{ fill: "var(--muted-foreground)", opacity: 0.1 }}
+              />
+              <Bar dataKey="Income" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="Expense" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={48} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
     </Card>
   );
 }

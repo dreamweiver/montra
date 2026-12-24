@@ -6,9 +6,11 @@
 // Displays transaction breakdown by category as a donut chart.
 // =============================================================================
 
-import { Card } from "@tremor/react";
-import { DonutChart } from "@tremor/react";
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
+import { Card } from "@/components/ui/card";
+import { ChartTooltip } from "@/components/shared/ChartTooltip";
 import { formatCurrency } from "@/lib/utils";
+import { useMounted } from "@/hooks/useMounted";
 import type { Transaction } from "@/types";
 
 // =============================================================================
@@ -20,73 +22,14 @@ interface TransactionPieChartProps {
 }
 
 // =============================================================================
-// Color Palette for Categories (Tremor color names)
+// Category color palette (hex) — used for both the donut and the legend.
 // =============================================================================
-const TREMOR_COLORS = [
-  "red", "orange", "amber", "yellow", "lime",
-  "green", "emerald", "teal", "cyan", "sky",
-  "blue", "indigo", "violet", "purple", "fuchsia",
-  "pink", "rose", "slate", "gray", "zinc",
-];
-
-// Hex colors for legend (matching Tremor colors)
-const HEX_COLORS = [
+const CHART_COLORS = [
   "#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16",
   "#22c55e", "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9",
   "#3b82f6", "#6366f1", "#8b5cf6", "#a855f7", "#d946ef",
   "#ec4899", "#f43f5e", "#64748b", "#6b7280", "#71717a",
 ];
-
-// =============================================================================
-// Custom Tooltip
-// =============================================================================
-interface CustomTooltipProps {
-  payload?: Array<{
-    name: string;
-    value: number;
-    color: string;
-    dataKey: string;
-    payload: { name: string; value: number };
-  }>;
-  active?: boolean;
-  label?: string;
-}
-
-function CustomTooltip({ payload, active }: CustomTooltipProps) {
-  if (!active || !payload?.length) return null;
-  const item = payload[0];
-
-  return (
-    <div
-      style={{
-        backgroundColor: "#ffffff",
-        border: "1px solid #e5e7eb",
-        borderRadius: "0.5rem",
-        padding: "0.5rem 0.75rem",
-        boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
-        minWidth: "120px",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-        <div
-          style={{
-            width: "0.75rem",
-            height: "0.75rem",
-            borderRadius: "9999px",
-            backgroundColor: item.color || "#3b82f6",
-            flexShrink: 0,
-          }}
-        />
-        <span style={{ color: "#111827", fontWeight: 500, fontSize: "0.875rem" }}>
-          {item.payload.name}
-        </span>
-      </div>
-      <div style={{ color: "#374151", fontSize: "0.875rem", marginTop: "0.25rem", paddingLeft: "1.25rem" }}>
-        {formatCurrency(item.value)}
-      </div>
-    </div>
-  );
-}
 
 // =============================================================================
 // Main Component
@@ -95,6 +38,8 @@ export default function TransactionPieChart({
   transactions,
   title = "Spending by Category",
 }: TransactionPieChartProps) {
+  const mounted = useMounted();
+
   // Filter only expenses for pie chart
   const expenses = transactions.filter((tx) => tx.type === "expense");
 
@@ -126,26 +71,34 @@ export default function TransactionPieChart({
 
   const totalExpense = categoryData.reduce((sum, c) => sum + c.value, 0);
 
-  // Get colors for number of categories
-  const chartColors = TREMOR_COLORS.slice(0, categoryData.length);
-
   return (
     <Card className="p-6">
       <h3 className="text-lg font-semibold mb-4">{title}</h3>
 
       <div className="flex flex-col lg:flex-row items-center gap-6">
         {/* Donut Chart */}
-        <div className="w-full lg:w-1/2 flex justify-center">
-          <DonutChart
-            data={categoryData}
-            category="value"
-            index="name"
-            valueFormatter={formatCurrency}
-            showAnimation
-            className="h-40 w-40 md:h-52 md:w-52"
-            colors={chartColors}
-            customTooltip={CustomTooltip}
-          />
+        <div className="h-40 w-40 md:h-52 md:w-52">
+          {mounted && (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={categoryData}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius="60%"
+                  outerRadius="90%"
+                  paddingAngle={2}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                >
+                  {categoryData.map((entry, idx) => (
+                    <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip content={<ChartTooltip useItemName />} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         {/* Legend with values */}
@@ -157,13 +110,13 @@ export default function TransactionPieChart({
                 <div className="flex items-center gap-2">
                   <div
                     className="w-3 h-3 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: HEX_COLORS[idx % HEX_COLORS.length] }}
+                    style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
                   />
                   <span className="truncate max-w-[150px] md:max-w-[120px]">{item.name}</span>
                 </div>
                 <div className="flex items-center gap-2 text-right">
-                  <span className="font-medium">{formatCurrency(item.value)}</span>
-                  <span className="text-muted-foreground text-xs w-12">
+                  <span className="font-medium tabular-nums">{formatCurrency(item.value)}</span>
+                  <span className="text-muted-foreground text-xs w-12 tabular-nums">
                     ({percentage}%)
                   </span>
                 </div>
@@ -176,7 +129,7 @@ export default function TransactionPieChart({
       {/* Total */}
       <div className="mt-4 pt-4 border-t flex justify-between items-center">
         <span className="font-medium">Total Expenses</span>
-        <span className="text-lg font-bold text-rose-600">
+        <span className="text-lg font-bold tabular-nums text-red-600 dark:text-red-400">
           {formatCurrency(totalExpense)}
         </span>
       </div>

@@ -6,11 +6,21 @@
 // Displays transactions over time as a bar chart with clear income/expense.
 // =============================================================================
 
-import { Card } from "@tremor/react";
-import { BarChart } from "@tremor/react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import { Card } from "@/components/ui/card";
+import { ChartTooltip } from "@/components/shared/ChartTooltip";
 import { format, eachDayOfInterval, startOfDay, subDays } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMounted } from "@/hooks/useMounted";
 import type { Transaction } from "@/types";
 
 // =============================================================================
@@ -20,6 +30,8 @@ interface TransactionChartProps {
   transactions: Transaction[];
   title?: string;
 }
+
+const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 12 };
 
 // =============================================================================
 // Helper: Format Currency for Chart (compact - K, L, Cr)
@@ -48,6 +60,7 @@ export default function TransactionChart({
   title = "Income vs Expense",
 }: TransactionChartProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const mounted = useMounted();
 
   if (transactions.length === 0) {
     return (
@@ -110,35 +123,51 @@ export default function TransactionChart({
         {/* Custom Legend */}
         <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-6">
           <div className="flex items-center gap-2">
-            <div className="w-4 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #22c55e 0%, #16a34a 50%, #15803d 100%)" }} />
+            <span className="h-2 w-4 rounded-full bg-green-500" />
             <span className="text-sm font-medium">Income</span>
-            <span className="text-sm text-green-600 font-bold">
+            <span className="text-sm font-bold tabular-nums text-green-600 dark:text-green-400">
               {formatCurrency(totalIncome)}
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-4 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #ef4444 0%, #dc2626 50%, #b91c1c 100%)" }} />
+            <span className="h-2 w-4 rounded-full bg-red-500" />
             <span className="text-sm font-medium">Expense</span>
-            <span className="text-sm text-red-600 font-bold">
+            <span className="text-sm font-bold tabular-nums text-red-600 dark:text-red-400">
               {formatCurrency(totalExpense)}
             </span>
           </div>
         </div>
       </div>
 
-      <BarChart
-        data={dailyData}
-        index="date"
-        categories={["Income", "Expense"]}
-        colors={["green", "red"] as const}
-        valueFormatter={formatChartValue}
-        yAxisWidth={isDesktop ? 65 : 45}
-        showAnimation
-        className="h-48 md:h-64 lg:h-72"
-        showLegend={false}
-        minValue={0}
-        allowDecimals={false}
-      />
+      <div className="h-48 md:h-64 lg:h-72">
+        {mounted && (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={dailyData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={{ stroke: "var(--border)" }}
+              />
+              <YAxis
+                tickFormatter={formatChartValue}
+                width={isDesktop ? 65 : 45}
+                tick={AXIS_TICK}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+              />
+              <Tooltip
+                content={<ChartTooltip />}
+                cursor={{ fill: "var(--muted-foreground)", opacity: 0.1 }}
+              />
+              <Bar dataKey="Income" fill="#16a34a" radius={[4, 4, 0, 0]} maxBarSize={40} />
+              <Bar dataKey="Expense" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={40} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
     </Card>
   );
 }
